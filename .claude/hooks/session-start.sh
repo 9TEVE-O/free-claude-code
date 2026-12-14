@@ -16,7 +16,9 @@ fi
 
 # uv: install it if missing or older than [tool.uv] required-version in pyproject.toml.
 # The installer comes from uv's GitHub releases (astral.sh is not reachable from cloud sessions).
-uv_min="$(sed -n 's/^required-version *= *">= *\([0-9][0-9.]*\)".*/\1/p' pyproject.toml)"
+# Only lines between the [tool.uv] header and the next table header are searched,
+# so [tool.ruff] required-version is not read.
+uv_min="$(sed -n '/^[[:space:]]*\[tool\.uv\]/,/^[[:space:]]*\[/ s/^[[:space:]]*required-version[[:space:]]*=[[:space:]]*">=[[:space:]]*\([0-9][0-9.]*\)".*/\1/p' pyproject.toml)"
 if [ -z "$uv_min" ]; then
   echo "session-start: cannot parse [tool.uv] required-version in pyproject.toml" >&2
   exit 1

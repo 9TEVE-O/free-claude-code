@@ -132,6 +132,9 @@ def test_hook_persists_local_bin_on_path(tmp_path: Path) -> None:
         'required-version = ">=0.11.0"',
         'required-version = ">=0.11.0"  # minimum for uv.lock format',
         'required-version=">= 0.11.0"',
+        '  required-version = ">=0.11.0"',
+        '\trequired-version\t=\t">=0.11.0"',
+        'required-version = ">=0.11.0"\n\n[tool.ruff]\nrequired-version = ">=0.6.0"',
     ],
 )
 def test_hook_keeps_uv_that_meets_required_version(
@@ -151,6 +154,9 @@ def test_hook_keeps_uv_that_meets_required_version(
         'required-version = ">=0.11.0"',
         'required-version = ">=0.11.0"  # minimum for uv.lock format',
         'required-version=">= 0.11.0"',
+        '  required-version = ">=0.11.0"',
+        '\trequired-version\t=\t">=0.11.0"',
+        'required-version = ">=0.11.0"\n\n[tool.ruff]\nrequired-version = ">=0.6.0"',
     ],
 )
 @pytest.mark.parametrize("uv_version", ["0.10.0", None])
@@ -171,7 +177,11 @@ def test_hook_installs_uv_when_older_or_missing(
 
 @pytest.mark.parametrize(
     "constraint",
-    ['required-version = "~=0.11"', "# no required-version"],
+    [
+        'required-version = "~=0.11"',
+        "# no required-version",
+        '# none\n\n[tool.ruff]\nrequired-version = ">=0.11.0"',
+    ],
 )
 def test_hook_fails_when_required_version_cannot_be_parsed(
     tmp_path: Path, constraint: str
