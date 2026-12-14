@@ -16,7 +16,11 @@ fi
 
 # uv: install it if missing or older than [tool.uv] required-version in pyproject.toml.
 # The installer comes from uv's GitHub releases (astral.sh is not reachable from cloud sessions).
-uv_min="$(sed -n 's/^required-version = ">=\([0-9.]*\)"$/\1/p' pyproject.toml)"
+uv_min="$(sed -n 's/^required-version *= *">= *\([0-9][0-9.]*\)".*/\1/p' pyproject.toml)"
+if [ -z "$uv_min" ]; then
+  echo "session-start: cannot parse [tool.uv] required-version in pyproject.toml" >&2
+  exit 1
+fi
 uv_have="$(uv --version 2>/dev/null | cut -d' ' -f2 || true)"
 if [ -z "$uv_have" ] || [ "$(printf '%s\n%s\n' "$uv_min" "$uv_have" | sort -V | head -n1)" != "$uv_min" ]; then
   curl -LsSf https://github.com/astral-sh/uv/releases/latest/download/uv-installer.sh | env UV_NO_MODIFY_PATH=1 sh
@@ -30,9 +34,11 @@ uv python install
 hashes=.venv/.session-start.sha256
 if ! sha256sum --check --status "$hashes" 2>/dev/null; then
   # Delete the old hashes first, so a failed sync runs again next time
-  rm -f "$hashes"
+  rm -f "$hashes" "$hashes.tmp"
 
   uv sync
 
-  sha256sum .claude/hooks/session-start.sh pyproject.toml uv.lock .python-version > "$hashes"
+  # Write to a temp file and rename, so a failed hash leaves no partial manifest
+  sha256sum .claude/hooks/session-start.sh pyproject.toml uv.lock .python-version > "$hashes.tmp"
+  mv "$hashes.tmp" "$hashes"
 fi
