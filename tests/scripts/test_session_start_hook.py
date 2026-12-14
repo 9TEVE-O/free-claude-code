@@ -175,6 +175,42 @@ def test_hook_installs_uv_when_older_or_missing(
     )
 
 
+@pytest.mark.parametrize("header", ["[ tool.uv ]", "[tool . uv]", "[\ttool\t.\tuv\t]"])
+@pytest.mark.parametrize(("uv_version", "installs"), [("0.11.32", 0), ("0.10.0", 1)])
+def test_hook_accepts_whitespace_in_uv_table_header(
+    tmp_path: Path, header: str, uv_version: str, installs: int
+) -> None:
+    project = _project(
+        tmp_path,
+        'required-version = ">=0.11.0"\n[tool.ruff]\nrequired-version = ">=0.6.0"',
+    )
+    pyproject = project / "pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text(encoding="utf-8").replace("[tool.uv]", header),
+        encoding="utf-8",
+    )
+
+    result = _run(tmp_path, project, uv_version=uv_version)
+
+    assert result.returncode == 0, result.stderr
+    assert _count(tmp_path, "curl ") == installs
+
+
+def test_hook_whitespace_header_does_not_read_next_table(tmp_path: Path) -> None:
+    project = _project(tmp_path, '# none\n[tool.ruff]\nrequired-version = ">=0.11.0"')
+    pyproject = project / "pyproject.toml"
+    pyproject.write_text(
+        pyproject.read_text(encoding="utf-8").replace("[tool.uv]", "[ tool . uv ]"),
+        encoding="utf-8",
+    )
+
+    result = _run(tmp_path, project)
+
+    assert result.returncode == 1
+    assert "cannot parse [tool.uv] required-version" in result.stderr
+    assert _calls(tmp_path) == []
+
+
 @pytest.mark.parametrize(
     "constraint",
     [
