@@ -44,12 +44,17 @@ def _repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def _project(tmp_path: Path, constraint: str = 'required-version = ">=0.11.0"') -> Path:
+def _project(
+    tmp_path: Path,
+    constraint: str = 'required-version = ">=0.11.0"',
+    *,
+    header: str = "[tool.uv]",
+) -> Path:
     project = tmp_path / "project"
     (project / HOOK.parent).mkdir(parents=True)
     shutil.copy(_repo_root() / HOOK, project / HOOK)
     (project / "pyproject.toml").write_text(
-        f'[project]\nname = "demo"\n\n[tool.uv]\n{constraint}\n', encoding="utf-8"
+        f'[project]\nname = "demo"\n\n{header}\n{constraint}\n', encoding="utf-8"
     )
     (project / "uv.lock").write_text("version = 1\n", encoding="utf-8")
     (project / ".python-version").write_text("3.14.0\n", encoding="utf-8")
@@ -217,6 +222,7 @@ def test_hook_whitespace_header_does_not_read_next_table(tmp_path: Path) -> None
         'required-version = "~=0.11"',
         "# no required-version",
         '# none\n\n[tool.ruff]\nrequired-version = ">=0.11.0"',
+        '# none\n\n[tool.uv.sources]\nrequired-version = ">=0.11.0"',
     ],
 )
 def test_hook_fails_when_required_version_cannot_be_parsed(
@@ -230,6 +236,21 @@ def test_hook_fails_when_required_version_cannot_be_parsed(
     assert "cannot parse [tool.uv] required-version" in result.stderr
     assert _calls(tmp_path) == []
     assert not (project / MANIFEST).exists()
+
+
+@pytest.mark.parametrize(
+    "header", ["[ tool.uv ]", "[tool . uv]", '[tool."uv"]', '["tool".uv]']
+)
+@pytest.mark.parametrize(("uv_version", "installs"), [("0.11.32", 0), ("0.10.0", 1)])
+def test_hook_reads_spaced_or_quoted_tool_uv_header(
+    tmp_path: Path, header: str, uv_version: str, installs: int
+) -> None:
+    project = _project(tmp_path, header=header)
+
+    result = _run(tmp_path, project, uv_version=uv_version)
+
+    assert result.returncode == 0, result.stderr
+    assert _count(tmp_path, "curl ") == installs
 
 
 def test_hook_syncs_once_until_a_hashed_file_changes(tmp_path: Path) -> None:
